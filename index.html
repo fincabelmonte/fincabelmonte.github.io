@@ -997,7 +997,7 @@ window.addEventListener('beforeunload',e=>{if(UI.dirty){e.preventDefault();e.ret
 function reloj(){const n=new Date();document.getElementById('hora').textContent=n.toLocaleTimeString('es-CO',{hour:'numeric',minute:'2-digit'});
  document.getElementById('fecha').textContent=cap(n.toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))}
 /* ================= Versión 01: copia en Drive ================= */
-const DKEY='belmonte-drive',MKEY='belmonte-meta',VERSION='Versión 01.1';
+const DKEY='belmonte-drive',MKEY='belmonte-meta',VERSION='Versión 01.2';
 var DCFG=null;try{DCFG=JSON.parse(localStorage.getItem(DKEY)||'null')}catch(e){}
 var SYNC={on:false,err:'',timer:null};
 var NOSYNC=['bp'];
@@ -1084,7 +1084,9 @@ function bajar(fn,data,mime){const b=new Blob([data],{type:mime||'application/oc
 /* ================= Versión 01: cargar historial desde Excel ================= */
 const PLANILLA={finca:['Fecha','Concepto','Debe (entra)','Haber (sale)','Kilos','¿Del café?','Trabajador','Cédula','Teléfono','Detalle'],casa:['Fecha','Casa','Concepto','Entra','Sale','Detalle']};
 const nom2=s=>norm(s).replace(/[¿?().,:;]/g,' ').replace(/\s+/g,' ').trim();
-function bajarPlanilla(tipo){const cols=PLANILLA[tipo].map(h=>({h,w:/Concepto|Detalle|Trabajador/.test(h)?4:2.2}));
+async function bajarPlanilla(tipo){const fn='Planilla Belmonte '+(tipo==='finca'?'Finca':'Casa')+'.xlsx',XM='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  try{const r=await fetch('planillas/planilla-'+tipo+'.xlsx');if(r.ok){bajar(fn,await r.arrayBuffer(),XM);aviso('Planilla descargada');return}}catch(e){}
+  const cols=PLANILLA[tipo].map(h=>({h,w:/Concepto|Detalle|Trabajador/.test(h)?4:2.2}));
   bajar('Planilla Belmonte '+(tipo==='finca'?'Finca':'Casa')+'.xlsx',aXlsx({plain:1,title:'',sub:'',cols,rows:[]}),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');aviso('Planilla descargada')}
 async function unzipX(buf){const u=new Uint8Array(buf),dv=new DataView(buf);let e=u.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error('El archivo no es un Excel (.xlsx).');
   const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const F={};const td=new TextDecoder();
