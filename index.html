@@ -996,7 +996,7 @@ window.addEventListener('beforeunload',e=>{if(UI.dirty){e.preventDefault();e.ret
 function reloj(){const n=new Date();document.getElementById('hora').textContent=n.toLocaleTimeString('es-CO',{hour:'numeric',minute:'2-digit'});
  document.getElementById('fecha').textContent=cap(n.toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))}
 /* ================= Versión 01: copia en Drive ================= */
-const DKEY='belmonte-drive',MKEY='belmonte-meta',VERSION='Versión 01';
+const DKEY='belmonte-drive',MKEY='belmonte-meta',VERSION='Versión 01.1';
 var DCFG=null;try{DCFG=JSON.parse(localStorage.getItem(DKEY)||'null')}catch(e){}
 var SYNC={on:false,err:'',timer:null};
 var NOSYNC=['bp'];
@@ -1075,7 +1075,7 @@ async function salir(){layer.innerHTML='<div class="ov"><div class="dlg" style="
   window.scrollTo(0,0);setTimeout(()=>{try{window.close()}catch(e){}},700)}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){if(DCFG&&META&&META.dirty)syncNow(true)}
   else if(CERRADO){CERRADO=false;document.body.classList.remove('cerrado');history.replaceState(null,'','#inicio');render()}
-  else if(UI.pendRender&&!layer.innerHTML){UI.pendRender=false;render(1)}});
+  else{if(UI.pendRender&&!layer.innerHTML){UI.pendRender=false;render(1)}syncNow(false)}});
 
 /* ================= Versión 01: bajar archivos ================= */
 function bajar(fn,data,mime){const b=new Blob([data],{type:mime||'application/octet-stream'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=fn;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},5000)}
@@ -1201,7 +1201,7 @@ reloj();setInterval(reloj,10000);addEventListener('online',()=>{red();syncNow(fa
 render();
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
-setTimeout(()=>syncNow(false),2500);setInterval(()=>{if(META&&META.dirty)syncNow(false)},180000);setInterval(()=>syncNow(false),900000);
+setTimeout(()=>syncNow(false),2500);setInterval(()=>{if(document.visibilityState==='visible'||(META&&META.dirty))syncNow(false)},60000);
 }
 </script>
 </body>
