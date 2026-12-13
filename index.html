@@ -997,7 +997,7 @@ window.addEventListener('beforeunload',e=>{if(UI.dirty){e.preventDefault();e.ret
 function reloj(){const n=new Date();document.getElementById('hora').textContent=n.toLocaleTimeString('es-CO',{hour:'numeric',minute:'2-digit'});
  document.getElementById('fecha').textContent=cap(n.toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))}
 /* ================= Versión 01: copia en Drive ================= */
-const DKEY='belmonte-drive',MKEY='belmonte-meta',VERSION='Versión 01.2';
+const DKEY='belmonte-drive',MKEY='belmonte-meta',VERSION='Versión 01.3';
 var DCFG=null;try{DCFG=JSON.parse(localStorage.getItem(DKEY)||'null')}catch(e){}
 var SYNC={on:false,err:'',timer:null};
 var NOSYNC=['bp'];
@@ -1082,7 +1082,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 function bajar(fn,data,mime){const b=new Blob([data],{type:mime||'application/octet-stream'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=fn;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},5000)}
 
 /* ================= Versión 01: cargar historial desde Excel ================= */
-const PLANILLA={finca:['Fecha','Concepto','Debe (entra)','Haber (sale)','Kilos','¿Del café?','Trabajador','Cédula','Teléfono','Detalle'],casa:['Fecha','Casa','Concepto','Entra','Sale','Detalle']};
+const PLANILLA={finca:['Fecha','Concepto','Debe (entra)','Haber (sale)','¿Es del café?','Trabajador','Cédula','Teléfono','¿Cómo se le pagó?','Kilos o días','Precio del kilo o valor del día','Nota'],casa:['Fecha','Casa','Concepto','Entra','Sale','Nota']};
 const nom2=s=>norm(s).replace(/[¿?().,:;]/g,' ').replace(/\s+/g,' ').trim();
 async function bajarPlanilla(tipo){const fn='Planilla Belmonte '+(tipo==='finca'?'Finca':'Casa')+'.xlsx',XM='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   try{const r=await fetch('planillas/planilla-'+tipo+'.xlsx');if(r.ok){bajar(fn,await r.arrayBuffer(),XM);aviso('Planilla descargada');return}}catch(e){}
@@ -1118,16 +1118,18 @@ function fechaCO(v){if(v==null||v==='')return null;let y,m,d;
 function siNo(v){const s=nom2(v);if(!s)return null;if(/^(si|s|x|cafe|del cafe)$/.test(s))return 'cafe';if(/^(no|n|otras|otros|otras cosas)$/.test(s))return 'otros';return 'x'}
 function lev(a,b){if(Math.abs(a.length-b.length)>2)return 9;const m=[];for(let i=0;i<=a.length;i++){m[i]=[i];for(let j=1;j<=b.length;j++)m[i][j]=i?Math.min(m[i-1][j]+1,m[i][j-1]+1,m[i-1][j-1]+(a[i-1]===b[j-1]?0:1)):j}return m[a.length][b.length]}
 function parecido(a,b){const x=nom2(a),y=nom2(b);if(x===y)return false;const tx=x.split(' '),ty=y.split(' ');if(tx.every(t=>ty.includes(t))||ty.every(t=>tx.includes(t)))return true;return lev(x,y)<=2}
-function cabeceras(head,tipo){const H=head.map(h=>nom2(h));const want=tipo==='finca'?{fecha:['fecha'],concepto:['concepto'],debe:['debe entra','debe','entra'],haber:['haber sale','haber','sale'],kilos:['kilos','kg'],cafe:['del cafe','cafe'],trab:['trabajador'],cc:['cedula'],tel:['telefono'],det:['detalle']}
-  :{fecha:['fecha'],casa:['casa'],concepto:['concepto'],debe:['entra','debe entra','debe'],haber:['sale','haber sale','haber'],det:['detalle']};
-  const idx={},faltan=[];for(const k in want){const i=H.findIndex(h=>want[k].includes(h));if(i<0)faltan.push(k);else idx[k]=i}return{idx,faltan}}
+function cabeceras(head,tipo){const H=head.map(h=>nom2(h));const want=tipo==='finca'?{fecha:['fecha'],concepto:['concepto'],debe:['debe entra','debe','entra'],haber:['haber sale','haber','sale'],kilos:['kilos','kg'],cafe:['es del cafe','del cafe','cafe'],trab:['trabajador'],cc:['cedula'],tel:['telefono'],det:['nota','nota opcional','detalle'],modo:['como se le pago','como se le paga','forma de pago'],cant:['kilos o dias','cantidad'],precio:['precio del kilo o valor del dia','precio','valor del dia','precio del kilo']}
+  :{fecha:['fecha'],casa:['casa'],concepto:['concepto'],debe:['entra','debe entra','debe'],haber:['sale','haber sale','haber'],det:['nota','nota opcional','detalle']};
+  const req=tipo==='finca'?['fecha','concepto','debe','haber']:['fecha','casa','concepto','debe','haber'];
+  const idx={},faltan=[];for(const k in want){const i=H.findIndex(h=>want[k].includes(h));if(i<0){if(req.includes(k))faltan.push(k)}else idx[k]=i}return{idx,faltan}}
 function conceptoDe(txt,tipo,area,nuevos){const t=nom2(txt);
   if(/^(recoleccion|cogida)/.test(t)){let k=S.conceptos.find(c=>c.id==='k_rech')||nuevos.find(c=>c.id==='k_rech');if(!k){k={id:'k_rech',name:'Recolección',tipo:'sale',area:'cafe',hidden:1};nuevos.push(k)}return{c:k,resto:String(txt).trim().replace(/^(recolecci[oó]n(\s+de\s+caf[eé])?|cogida)\s*/i,'')}}
   const todos=S.conceptos.concat(nuevos);let c=todos.find(x=>nom2(x.name)===t);if(c)return{c,resto:''};
   c=todos.filter(x=>t.startsWith(nom2(x.name)+' ')).sort((a,b)=>b.name.length-a.name.length)[0];if(c)return{c,resto:String(txt).trim().slice(c.name.length).trim()};
   c={id:uid('k'),name:String(txt).trim().replace(/\s+/g,' '),tipo,area:area||'cafe'};nuevos.push(c);return{c,resto:''}}
 function analizar(tabla,tipo,archivo){const out={tipo,archivo,err:[],warn:[],movs:[],cmovs:[],workers:[],concepts:[],casas:[],fills:[],dup:0,soloTrab:0};
-  let hi=tabla.findIndex(r=>r&&r.some(x=>String(x).trim()!==''));if(hi<0){out.err.push('El Excel está vacío.');return out}
+  if(!tabla.some(r=>r&&r.some(x=>String(x).trim()!==''))){out.err.push('El Excel está vacío.');return out}
+  let hi=tabla.slice(0,8).findIndex(r=>{const H=(r||[]).map(x=>nom2(x));return H.includes('fecha')&&H.includes('concepto')});if(hi<0)hi=tabla.findIndex(r=>r&&r.some(x=>String(x).trim()!==''));
   const{idx,faltan}=cabeceras(tabla[hi],tipo);if(faltan.length){out.err.push('A este Excel le faltan columnas de la planilla de la '+(tipo==='finca'?'Finca':'Casa')+'. Use la planilla que se baja aquí mismo.');return out}
   const g=(r,k)=>idx[k]==null?'':(r[idx[k]]==null?'':r[idx[k]]);const hoy=today();
   const ya=new Set(tipo==='finca'?S.movs.map(m=>[m.date,m.cid,m.tipo,m.val,m.who||''].join('|')):(S.cmovs||[]).map(m=>[m.date,m.casa,nom2(m.t),m.deb,m.hab].join('|')));
@@ -1138,20 +1140,26 @@ function analizar(tabla,tipo,archivo){const out={tipo,archivo,err:[],warn:[],mov
         else{if(cc&&w.cc&&nom2(w.cc)!==nom2(cc))out.warn.push('Fila '+fila+': la cédula de '+w.name+' en el Excel ('+cc+') es distinta a la de la app ('+w.cc+'). Se deja la de la app.');
           if(cc&&!w.cc){if(out.workers.includes(w))w.cc=cc;else out.fills.push({id:w.id,cc})}if(tel&&!w.tel){if(out.workers.includes(w))w.tel=tel;else out.fills.push({id:w.id,tel})}}
         wid=w.id}
-      const fRaw=g(r,'fecha'),cRaw=String(g(r,'concepto')).trim(),dv=numCO(g(r,'debe')),hv=numCO(g(r,'haber'));
-      if(!fRaw&&!cRaw&&dv==null&&hv==null){if(nombre)out.soloTrab++;continue}
+      const fRaw=g(r,'fecha'),cRaw=String(g(r,'concepto')).trim(),dv=numCO(g(r,'debe'));let hv=numCO(g(r,'haber'));
+      const mRaw=nom2(g(r,'modo'));const modo=!mRaw?null:/kilo/.test(mRaw)?'kilo':/dia/.test(mRaw)?'dia':'x';const cant=numCO(idx.cant!=null?g(r,'cant'):g(r,'kilos')),precio=numCO(g(r,'precio'));
+      if(!fRaw&&!cRaw&&dv==null&&hv==null&&!modo&&cant==null){if(nombre)out.soloTrab++;continue}
+      if(modo==='x'){E('en "¿Cómo se le pagó?" escoja Por kilo o Por día');continue}
+      if(Number.isNaN(cant)||cant<0){E((modo==='dia'?'los días':'los kilos')+' no son un número');continue}if(Number.isNaN(precio)||precio<0){E('el precio no es un número');continue}
+      if(modo&&cant&&precio&&!dv&&!hv)hv=Math.round(cant*precio);
+      else if(modo&&cant&&precio&&hv&&Math.abs(hv-cant*precio)>1)out.warn.push('Fila '+fila+': '+(modo==='dia'?cant+' días':kg(cant))+' × '+cop(precio)+' = '+cop(Math.round(cant*precio))+', pero en Haber dice '+cop(hv)+'. Se carga lo de Haber.');
       const f=fechaCO(fRaw);if(!f){E('falta la fecha');continue}if(f==='x'){E('la fecha "'+fRaw+'" no se entiende. Escríbala como 15/11/2026');continue}if(f>hoy){E('la fecha es después de hoy');continue}
       if(!cRaw){E('falta el concepto');continue}
       if(Number.isNaN(dv)||Number.isNaN(hv)){E('el valor no es un número');continue}
       if(dv&&hv){E('tiene valor en Debe y en Haber. Va solo en uno de los dos');continue}
       if(!dv&&!hv){E('falta el valor en Debe o en Haber');continue}
       if(dv<0||hv<0){E('el valor no puede ser negativo');continue}
-      const kg0=numCO(g(r,'kilos'));if(Number.isNaN(kg0)||kg0<0){E('los kilos no son un número');continue}
-      let area=siNo(g(r,'cafe'));if(area==='x'){E('en "¿Del café?" escriba Sí o No');continue}
-      const tp=dv?'entra':'sale';const{c,resto}=conceptoDe(cRaw,tp,area,out.concepts);if(!area)area=c.area||null;if(!area){E('falta "¿Del café?" (Sí o No)');continue}
+      const kg0=modo==='dia'?0:(cant||0);
+      let area=siNo(g(r,'cafe'));if(area==='x'){E('en "¿Es del café?" escriba Sí o No');continue}
+      const tp=dv?'entra':'sale';const{c,resto}=conceptoDe(cRaw,tp,area,out.concepts);if(!area)area=c.area||null;if(!area){E('falta "¿Es del café?" (Sí o No)');continue}
       if(out.concepts.includes(c)&&!c.area)c.area=area;
       const val=dv||hv;const key=[f,c.id,tp,val,wid].join('|');if(ya.has(key)){out.dup++;continue}ya.add(key);
-      const det=[resto,String(g(r,'det')).trim(),kg0?kg(kg0):''].filter(Boolean).join(' · ');
+      const pago=modo==='dia'?(cant?cant+(cant===1?' día':' días'):'')+(precio?' a '+cop(precio)+' el día':''):kg0?kg(kg0)+(precio?' a '+cop(precio)+' el kilo':''):'';
+      const det=[resto,pago,String(g(r,'det')).trim()].filter(Boolean).join(' · ');
       const m={id:uid('m'),date:f,tipo:tp,area,cid:c.id,val,trans:0,det};if(wid)m.who=wid;if(kg0)m.kg=kg0;out.movs.push(m)}
     else{const fRaw=g(r,'fecha'),casaT=String(g(r,'casa')).trim(),cRaw=String(g(r,'concepto')).trim(),dv=numCO(g(r,'debe')),hv=numCO(g(r,'haber'));
       const f=fechaCO(fRaw);if(!f){E('falta la fecha');continue}if(f==='x'){E('la fecha "'+fRaw+'" no se entiende. Escríbala como 15/11/2026');continue}if(f>hoy){E('la fecha es después de hoy');continue}
