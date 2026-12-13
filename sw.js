@@ -1,5 +1,5 @@
 // Belmonte · funciona sin internet. Cambiar VERSION en cada publicación.
-const VERSION = 'belmonte-v01-4';
+const VERSION = 'belmonte-v01-5';
 const ARCHIVOS = ['./', 'index.html', 'manifest.json', 'fonts/atkinson-400.woff2', 'fonts/atkinson-700.woff2',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'planillas/planilla-finca.xlsx', 'planillas/planilla-casa.xlsx'];
 self.addEventListener('install', e => {
