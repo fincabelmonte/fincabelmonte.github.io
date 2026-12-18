@@ -998,7 +998,7 @@ window.addEventListener('beforeunload',e=>{if(UI.dirty){e.preventDefault();e.ret
 function reloj(){const n=new Date();document.getElementById('hora').textContent=n.toLocaleTimeString('es-CO',{hour:'numeric',minute:'2-digit'});
  document.getElementById('fecha').textContent=cap(n.toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))}
 /* ================= Versión 01: copia en Drive ================= */
-const DKEY='belmonte-drive',MKEY='belmonte-meta',VERSION='Versión 01.5';
+const DKEY='belmonte-drive',MKEY='belmonte-meta',VERSION='Versión 01.6';
 var DCFG=null;try{DCFG=JSON.parse(localStorage.getItem(DKEY)||'null')}catch(e){}
 var SYNC={on:false,err:'',timer:null};
 var NOSYNC=['bp'];
@@ -1042,8 +1042,8 @@ function libroHojas(){const out=[];const h=today();
   try{out.push({nombre:'Finca',filas:conv(repRango('libro|2000-01-01|'+h+'|todo||det|||'))})}catch(e){}
   try{out.push({nombre:'Casa',filas:conv(repRango('clibro|2000-01-01|'+h+'|todo||det|||'))})}catch(e){}
   return out}
-async function syncNow(force){if(!DCFG||SYNC.on||!META)return false;if(!navigator.onLine){red();return false}
-  if(!force&&celular()&&META.ok&&Date.now()-META.ok<3*864e5)return false;
+async function syncNow(force,abrir){if(!DCFG||SYNC.on||!META)return false;if(!navigator.onLine){red();return false}
+  if(!force&&celular()&&META.ok&&Date.now()-META.ok<(abrir?6e5:3*864e5))return false;
   SYNC.on=true;red();let ok=false;
   try{for(let i=0;i<4;i++){const g=await llamar({op:'get'});if(!g.ok)throw new Error(g.error||'No respondió');
       const R=g.data&&g.data.recs?g.data:{recs:{},del:{},ord:{}};const L=localRecs();const M=unir(L,R);
@@ -1059,14 +1059,15 @@ function red(){const e=document.getElementById('net');if(!e)return;let t,c='';
   if(!DCFG){t='Sin Drive';c='w'}else if(SYNC.on){t='Guardando…'}else if(!navigator.onLine){t='Sin internet';c='w'}else if(SYNC.err){t='Sin copia';c='w'}else if(META&&META.dirty){t='Por copiar'}else t='Guardado ✓';
   e.textContent=t;e.className='net'+(c?' '+c:'');e.setAttribute('aria-label','Copia en Drive: '+t)}
 function infoSync(){const ult=META?haceTxt(META.ok):'nunca';
-  const body=!DCFG?'<p>Este aparato todavía no está conectado con Drive. Todo lo que se anota queda guardado aquí.</p>':
-   '<p>Todo lo que se anota queda guardado en este aparato apenas se toca Guardar.</p><p>Cuando hay internet, también se manda una copia a Drive.</p><div class="rec"><div class="l"><span>Última copia en Drive</span><b>'+ult+'</b></div><div class="l"><span>Ahora</span><b>'+(navigator.onLine?'Hay internet':'Sin internet')+'</b></div></div>'+(SYNC.err?'<p class="muted">La última vez no se pudo: '+esc(SYNC.err)+'</p>':'');
-  dialogo('Copia de seguridad',body,DCFG&&navigator.onLine?'Copiar ahora':null,false,()=>{syncNow(true).then(ok=>aviso(ok?'Copia guardada en Drive ✓':'No se pudo copiar ahora'))})}
-function conectarDesdeEnlace(){const m=/^#conectar=(.+)$/.exec(location.hash);if(!m)return false;
-  try{const raw=atob(decodeURIComponent(m[1]).replace(/-/g,'+').replace(/_/g,'/'));const i=raw.lastIndexOf('|');const u=raw.slice(0,i),k=raw.slice(i+1);if(!/^https:\/\/script\.google\.com\//.test(u)||!k)throw 0;
-    DCFG={u,k};localStorage.setItem(DKEY,JSON.stringify(DCFG));history.replaceState(null,'','#inicio');
-    setTimeout(()=>{dialogo('Quedó conectado ✓','<p>Este aparato ya manda la copia a Drive cuando hay internet.</p>',null);syncNow(true)},300);return true}
-  catch(e){history.replaceState(null,'','#inicio');setTimeout(()=>dialogo('Enlace no válido','<p>El enlace para conectar con Drive no está completo.</p>',null),300);return false}}
+  if(!DCFG){dialogo('Conectar con Drive','<p>Este aparato todavía no está conectado con Drive. Lo que se anota queda guardado solo aquí, y no se ve lo que anotan en los otros aparatos.</p><p>Para conectarlo, pegue aquí el enlace para conectar Belmonte:</p><textarea id="enl" rows="3" style="width:100%;font-size:18px" placeholder="Pegue el enlace aquí"></textarea>','Conectar',false,()=>{const v=(document.getElementById('enl').value||'').trim();if(!conectarCon(v)){aviso('Ese enlace no sirve. Copie el enlace completo.');return false}});return}
+  const body='<p>Todo lo que se anota queda guardado en este aparato apenas se toca Guardar.</p><p>Cuando hay internet, manda a Drive lo de este aparato y trae lo que anotaron en los otros aparatos.</p><div class="rec"><div class="l"><span>Última vez con Drive</span><b>'+ult+'</b></div><div class="l"><span>Ahora</span><b>'+(navigator.onLine?'Hay internet':'Sin internet')+'</b></div></div>'+(SYNC.err?'<p class="muted">La última vez no se pudo: '+esc(SYNC.err)+'</p>':'');
+  dialogo('Copia en Drive',body,navigator.onLine?'Copiar ahora':null,false,()=>{syncNow(true).then(ok=>aviso(ok?'Copia guardada en Drive ✓':'No se pudo copiar ahora'))})}
+function leerEnlace(txt){const m=/conectar=([A-Za-z0-9_\-+\/=%]+)/.exec(txt||'');if(!m)return null;
+  try{const raw=atob(decodeURIComponent(m[1]).replace(/-/g,'+').replace(/_/g,'/'));const i=raw.lastIndexOf('|');const u=raw.slice(0,i),k=raw.slice(i+1);if(!/^https:\/\/script\.google\.com\//.test(u)||!k)return null;return{u,k}}catch(e){return null}}
+function conectarCon(txt){const c=leerEnlace(txt);if(!c)return false;DCFG=c;localStorage.setItem(DKEY,JSON.stringify(DCFG));red();
+  setTimeout(()=>{dialogo('Quedó conectado ✓','<p>Este aparato ya está conectado con Drive. Ahora va a traer lo que anotaron en los otros aparatos. Arriba debe decir "Guardado ✓".</p>',null);syncNow(true)},300);return true}
+function conectarDesdeEnlace(){if(!/^#conectar=/.test(location.hash))return false;const ok=conectarCon(location.hash);history.replaceState(null,'','#inicio');
+  if(!ok)setTimeout(()=>dialogo('Enlace no válido','<p>El enlace para conectar con Drive no está completo.</p>',null),300);return ok}
 
 /* ================= Versión 01: salir ================= */
 let CERRADO=false;
@@ -1077,7 +1078,7 @@ async function salir(){layer.innerHTML='<div class="ov"><div class="dlg" style="
   window.scrollTo(0,0);setTimeout(()=>{try{window.close()}catch(e){}},700)}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){if(DCFG&&META&&META.dirty)syncNow(true)}
   else if(CERRADO){CERRADO=false;document.body.classList.remove('cerrado');history.replaceState(null,'','#inicio');render()}
-  else{if(UI.pendRender&&!layer.innerHTML){UI.pendRender=false;render(1)}syncNow(false)}});
+  else{if(UI.pendRender&&!layer.innerHTML){UI.pendRender=false;render(1)}syncNow(false,true)}});
 
 /* ================= Versión 01: bajar archivos ================= */
 function bajar(fn,data,mime){const b=new Blob([data],{type:mime||'application/octet-stream'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=fn;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},5000)}
@@ -1224,7 +1225,7 @@ reloj();setInterval(reloj,10000);addEventListener('online',()=>{red();syncNow(fa
 render();
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
-setTimeout(()=>syncNow(false),2500);setInterval(()=>{if(document.visibilityState==='visible'||(META&&META.dirty))syncNow(false)},60000);
+setTimeout(()=>syncNow(false,true),2500);setInterval(()=>{if(document.visibilityState==='visible'||(META&&META.dirty))syncNow(false)},60000);
 }
 </script>
 </body>
